@@ -7,7 +7,7 @@ interface BrandHeaderProps {
 }
 
 export function BrandHeader({ theme = 'light' }: BrandHeaderProps) {
-  const { user, signOut } = useAuth();
+  const { user, isSigningOut, signOut } = useAuth();
   const isDark = theme === 'dark';
 
   return (
@@ -41,15 +41,16 @@ export function BrandHeader({ theme = 'light' }: BrandHeaderProps) {
               </Link>
               <button
                 type="button"
+                disabled={isSigningOut}
                 onClick={() => void signOut()}
-                className={`inline-flex min-h-[44px] items-center gap-2 rounded-lg border px-3 text-sm font-medium ${
+                className={`inline-flex min-h-[44px] items-center gap-2 rounded-lg border px-3 text-sm font-medium disabled:opacity-60 ${
                   isDark
                     ? 'border-warm-white/30 text-warm-white hover:bg-warm-white/10'
                     : 'border-control-border text-aubergine hover:bg-warm-white'
                 }`}
               >
                 <LogOut aria-hidden="true" className="h-4 w-4" />
-                <span>Sign out</span>
+                <span>{isSigningOut ? 'Signing out…' : 'Sign out'}</span>
               </button>
             </>
           ) : (

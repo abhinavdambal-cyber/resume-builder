@@ -25,5 +25,6 @@ export function ProtectedRoute() {
     );
   }
 
-  return <Outlet />;
+  // Keying by user.id guarantees private screen state resets on account switch.
+  return <Outlet key={user.id} />;
 }

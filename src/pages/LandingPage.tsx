@@ -14,10 +14,12 @@ export function LandingPage() {
   const [isSampleOpen, setIsSampleOpen] = useState(false);
   const sampleTriggerRef = useRef<HTMLButtonElement | null>(null);
   const closeSampleRef = useRef<HTMLButtonElement | null>(null);
+  const wasSampleOpenRef = useRef(false);
   const sampleTitleId = useId();
 
   useEffect(() => {
     if (isSampleOpen) {
+      wasSampleOpenRef.current = true;
       closeSampleRef.current?.focus();
       const handleKeyDown = (event: KeyboardEvent) => {
         if (event.key === 'Escape') {
@@ -30,7 +32,10 @@ export function LandingPage() {
       };
     }
 
-    sampleTriggerRef.current?.focus();
+    if (wasSampleOpenRef.current) {
+      wasSampleOpenRef.current = false;
+      sampleTriggerRef.current?.focus();
+    }
     return undefined;
   }, [isSampleOpen]);
 
