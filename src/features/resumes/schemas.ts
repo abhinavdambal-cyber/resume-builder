@@ -40,6 +40,22 @@ export const projectEntrySchema = z.object({
   url: optionalUrlSchema,
 });
 
+export const workExperienceEntrySchema = z.object({
+  id: z.string().min(1),
+  organization: z.string().trim().default(''),
+  role: z.string().trim().default(''),
+  dates: z.string().trim().default(''),
+  description: z.string().trim().default(''),
+});
+
+export const certificationEntrySchema = z.object({
+  id: z.string().min(1),
+  name: z.string().trim().default(''),
+  issuer: z.string().trim().default(''),
+  year: z.string().trim().default(''),
+  url: optionalUrlSchema,
+});
+
 export const resumeContentSchema = z.object({
   personal: personalInfoSchema.default({
     fullName: '',
@@ -52,6 +68,8 @@ export const resumeContentSchema = z.object({
   education: z.array(educationEntrySchema).default([]),
   skills: z.array(z.string().trim()).default([]),
   projects: z.array(projectEntrySchema).default([]),
+  workExperience: z.array(workExperienceEntrySchema).default([]),
+  certifications: z.array(certificationEntrySchema).default([]),
 });
 
 export const exportResumeSchema = z.object({
@@ -78,6 +96,8 @@ export function createEmptyResumeContent(): ResumeContent {
     education: [],
     skills: [],
     projects: [],
+    workExperience: [],
+    certifications: [],
   };
 }
 

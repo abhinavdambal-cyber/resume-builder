@@ -7,7 +7,15 @@ interface ClassicPreviewProps {
 }
 
 export function ClassicPreview({ content, compact = false }: ClassicPreviewProps) {
-  const { personal, summary, education, skills, projects } = content;
+  const {
+    personal,
+    summary,
+    education,
+    skills,
+    projects,
+    workExperience,
+    certifications,
+  } = content;
 
   const contactItems = [
     personal.email.trim(),
@@ -33,6 +41,22 @@ export function ClassicPreview({ content, compact = false }: ClassicPreviewProps
     (item) => item.name.trim() || item.description.trim() || item.url.trim(),
   );
 
+  const visibleWork = workExperience.filter(
+    (item) =>
+      item.organization.trim() ||
+      item.role.trim() ||
+      item.dates.trim() ||
+      item.description.trim(),
+  );
+
+  const visibleCertifications = certifications.filter(
+    (item) =>
+      item.name.trim() ||
+      item.issuer.trim() ||
+      item.year.trim() ||
+      item.url.trim(),
+  );
+
   const hasAnyContent =
     personal.fullName.trim() ||
     contactItems.length > 0 ||
@@ -40,7 +64,9 @@ export function ClassicPreview({ content, compact = false }: ClassicPreviewProps
     summary.trim() ||
     visibleEducation.length > 0 ||
     visibleSkills.length > 0 ||
-    visibleProjects.length > 0;
+    visibleProjects.length > 0 ||
+    visibleWork.length > 0 ||
+    visibleCertifications.length > 0;
 
   return (
     <article
@@ -96,6 +122,38 @@ export function ClassicPreview({ content, compact = false }: ClassicPreviewProps
                 Professional Summary
               </h3>
               <p className="leading-relaxed text-aubergine">{summary.trim()}</p>
+            </section>
+          ) : null}
+
+          {visibleWork.length > 0 ? (
+            <section aria-label="Work experience" className="space-y-2.5">
+              <h3 className="border-b border-divider pb-1 text-xs font-semibold tracking-wider text-muted-ink uppercase">
+                Work Experience
+              </h3>
+              <ul className="space-y-3">
+                {visibleWork.map((entry) => (
+                  <li key={entry.id} className="space-y-1">
+                    <div className="flex flex-col justify-between gap-0.5 sm:flex-row sm:items-baseline">
+                      <p className="font-semibold text-aubergine">
+                        {entry.role.trim() || 'Role'}
+                        {entry.organization.trim()
+                          ? ` · ${entry.organization.trim()}`
+                          : ''}
+                      </p>
+                      {entry.dates.trim() ? (
+                        <p className="shrink-0 text-muted-ink">
+                          {entry.dates.trim()}
+                        </p>
+                      ) : null}
+                    </div>
+                    {entry.description.trim() ? (
+                      <p className="leading-relaxed text-aubergine">
+                        {entry.description.trim()}
+                      </p>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
             </section>
           ) : null}
 
@@ -171,6 +229,52 @@ export function ClassicPreview({ content, compact = false }: ClassicPreviewProps
                       {project.description.trim() ? (
                         <p className="leading-relaxed text-aubergine">
                           {project.description.trim()}
+                        </p>
+                      ) : null}
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          ) : null}
+
+          {visibleCertifications.length > 0 ? (
+            <section aria-label="Certifications" className="space-y-2">
+              <h3 className="border-b border-divider pb-1 text-xs font-semibold tracking-wider text-muted-ink uppercase">
+                Certifications
+              </h3>
+              <ul className="space-y-2">
+                {visibleCertifications.map((cert) => {
+                  const safeUrl =
+                    cert.url.trim() && isSafeHttpUrl(cert.url)
+                      ? cert.url.trim()
+                      : '';
+                  return (
+                    <li
+                      key={cert.id}
+                      className="flex flex-col justify-between gap-0.5 sm:flex-row sm:items-baseline"
+                    >
+                      <div>
+                        <p className="font-semibold text-aubergine">
+                          {cert.name.trim() || 'Certification'}
+                        </p>
+                        {cert.issuer.trim() ? (
+                          <p className="text-muted-ink">{cert.issuer.trim()}</p>
+                        ) : null}
+                        {safeUrl ? (
+                          <a
+                            href={safeUrl}
+                            target="_blank"
+                            rel="noreferrer noopener"
+                            className="text-xs text-muted-ink underline decoration-control-border underline-offset-2 hover:text-aubergine"
+                          >
+                            {safeUrl}
+                          </a>
+                        ) : null}
+                      </div>
+                      {cert.year.trim() ? (
+                        <p className="shrink-0 text-muted-ink">
+                          {cert.year.trim()}
                         </p>
                       ) : null}
                     </li>

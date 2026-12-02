@@ -37,8 +37,7 @@ const RESUME_SELECT_FIELDS =
   'id, owner_id, title, template, content, created_at, updated_at';
 
 function toClientTemplate(template: 'classic' | 'modern'): ResumeTemplate {
-  // P0 renders Classic; P1 enables Modern in Phase 6.
-  return template === 'classic' ? 'classic' : 'classic';
+  return template === 'modern' ? 'modern' : 'classic';
 }
 
 function toResumeRecord(

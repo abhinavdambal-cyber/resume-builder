@@ -15,6 +15,7 @@ import { BrandHeader } from '../components/BrandHeader';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { StatusBanner } from '../components/StatusBanner';
 import { ClassicPreview } from '../features/resumes/ClassicPreview';
+import { ModernPreview } from '../features/resumes/ModernPreview';
 import { downloadClassicPdf } from '../features/resumes/ClassicPdfDocument';
 import {
   getResumeById,
@@ -27,9 +28,12 @@ import {
   skillsToInput,
 } from '../features/resumes/schemas';
 import type {
+  CertificationEntry,
   EducationEntry,
   ProjectEntry,
   ResumeContent,
+  ResumeTemplate,
+  WorkExperienceEntry,
 } from '../features/resumes/types';
 
 interface EditorFormValues {
@@ -77,6 +81,8 @@ function toResumeContent(
   values: EditorFormValues,
   education: EducationEntry[],
   projects: ProjectEntry[],
+  workExperience: WorkExperienceEntry[],
+  certifications: CertificationEntry[],
 ): ResumeContent {
   return {
     personal: {
@@ -90,12 +96,19 @@ function toResumeContent(
     education,
     skills: skillsFromInput(values.skillsText),
     projects,
+    workExperience,
+    certifications,
   };
 }
 
-function serializeDraft(title: string, content: ResumeContent): string {
+function serializeDraft(
+  title: string,
+  template: ResumeTemplate,
+  content: ResumeContent,
+): string {
   return JSON.stringify({
     title: title.trim() || 'Untitled resume',
+    template,
     content,
   });
 }
@@ -114,10 +127,20 @@ export function EditorPage() {
   >('idle');
   const [loadErrorMessage, setLoadErrorMessage] = useState<string | null>(null);
 
+  const [selectedTemplate, setSelectedTemplate] =
+    useState<ResumeTemplate>('classic');
   const [education, setEducation] = useState<EducationEntry[]>([]);
   const [projects, setProjects] = useState<ProjectEntry[]>([]);
+  const [workExperience, setWorkExperience] = useState<WorkExperienceEntry[]>(
+    [],
+  );
+  const [certifications, setCertifications] = useState<CertificationEntry[]>(
+    [],
+  );
   const [isEducationOpen, setIsEducationOpen] = useState(true);
   const [isProjectsOpen, setIsProjectsOpen] = useState(true);
+  const [isWorkOpen, setIsWorkOpen] = useState(true);
+  const [isCertsOpen, setIsCertsOpen] = useState(true);
 
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -137,9 +160,15 @@ export function EditorPage() {
   const allowNextNavigationRef = useRef(false);
   const educationSectionId = useId();
   const projectsSectionId = useId();
+  const workSectionId = useId();
+  const certsSectionId = useId();
 
   const [savedSnapshot, setSavedSnapshot] = useState<string>(() =>
-    serializeDraft(DEFAULT_FORM_VALUES.title, createEmptyResumeContent()),
+    serializeDraft(
+      DEFAULT_FORM_VALUES.title,
+      'classic',
+      createEmptyResumeContent(),
+    ),
   );
 
   const { register, watch, reset, getValues, setFocus } =
@@ -162,11 +191,18 @@ export function EditorPage() {
         setDraftId(result.data.id);
         setIsPersisted(true);
         setHasSavedOnce(true);
+        setSelectedTemplate(result.data.template);
         setEducation(result.data.content.education);
         setProjects(result.data.content.projects);
+        setWorkExperience(result.data.content.workExperience);
+        setCertifications(result.data.content.certifications);
         reset(nextValues);
         setSavedSnapshot(
-          serializeDraft(result.data.title, result.data.content),
+          serializeDraft(
+            result.data.title,
+            result.data.template,
+            result.data.content,
+          ),
         );
         setIsLoading(false);
         return;
@@ -193,11 +229,18 @@ export function EditorPage() {
       setSaveError(null);
       setExportError(null);
       setExportFieldErrors({});
+      setSelectedTemplate('classic');
       setEducation([]);
       setProjects([]);
+      setWorkExperience([]);
+      setCertifications([]);
       reset(DEFAULT_FORM_VALUES);
       setSavedSnapshot(
-        serializeDraft(DEFAULT_FORM_VALUES.title, createEmptyResumeContent()),
+        serializeDraft(
+          DEFAULT_FORM_VALUES.title,
+          'classic',
+          createEmptyResumeContent(),
+        ),
       );
       return;
     }
@@ -212,8 +255,18 @@ export function EditorPage() {
   }, [resumeId, loadExistingResume, reset]);
 
   const values = watch();
-  const previewContent = toResumeContent(values, education, projects);
-  const currentSnapshot = serializeDraft(values.title, previewContent);
+  const previewContent = toResumeContent(
+    values,
+    education,
+    projects,
+    workExperience,
+    certifications,
+  );
+  const currentSnapshot = serializeDraft(
+    values.title,
+    selectedTemplate,
+    previewContent,
+  );
 
   const hasUnsavedChanges =
     !isLoading && loadStatus === 'idle' && currentSnapshot !== savedSnapshot;
@@ -248,15 +301,25 @@ export function EditorPage() {
     setSaveError(null);
 
     const formValues = getValues();
-    const contentToSave = toResumeContent(formValues, education, projects);
+    const contentToSave = toResumeContent(
+      formValues,
+      education,
+      projects,
+      workExperience,
+      certifications,
+    );
     const titleToSave = formValues.title.trim() || 'Untitled resume';
-    const sentSnapshot = serializeDraft(titleToSave, contentToSave);
+    const sentSnapshot = serializeDraft(
+      titleToSave,
+      selectedTemplate,
+      contentToSave,
+    );
 
     const result = await saveResumeDraft({
       id: draftId,
       isExisting: isPersisted,
       title: titleToSave,
-      template: 'classic',
+      template: selectedTemplate,
       content: contentToSave,
     });
 
@@ -286,7 +349,13 @@ export function EditorPage() {
 
     setExportError(null);
     const formValues = getValues();
-    const contentSnapshot = toResumeContent(formValues, education, projects);
+    const contentSnapshot = toResumeContent(
+      formValues,
+      education,
+      projects,
+      workExperience,
+      certifications,
+    );
     const validation = exportResumeSchema.safeParse({
       personal: contentSnapshot.personal,
     });
@@ -323,6 +392,7 @@ export function EditorPage() {
       await downloadClassicPdf(
         formValues.title || 'Untitled resume',
         contentSnapshot,
+        selectedTemplate,
       );
     } catch {
       setExportError(
@@ -389,6 +459,66 @@ export function EditorPage() {
 
   const handleRemoveProject = (id: string) => {
     setProjects((prev) => prev.filter((entry) => entry.id !== id));
+  };
+
+  const handleAddWork = () => {
+    setIsWorkOpen(true);
+    setWorkExperience((prev) => [
+      ...prev,
+      {
+        id: crypto.randomUUID(),
+        organization: '',
+        role: '',
+        dates: '',
+        description: '',
+      },
+    ]);
+  };
+
+  const handleUpdateWork = (
+    id: string,
+    field: keyof Omit<WorkExperienceEntry, 'id'>,
+    value: string,
+  ) => {
+    setWorkExperience((prev) =>
+      prev.map((entry) =>
+        entry.id === id ? { ...entry, [field]: value } : entry,
+      ),
+    );
+  };
+
+  const handleRemoveWork = (id: string) => {
+    setWorkExperience((prev) => prev.filter((entry) => entry.id !== id));
+  };
+
+  const handleAddCert = () => {
+    setIsCertsOpen(true);
+    setCertifications((prev) => [
+      ...prev,
+      {
+        id: crypto.randomUUID(),
+        name: '',
+        issuer: '',
+        year: '',
+        url: '',
+      },
+    ]);
+  };
+
+  const handleUpdateCert = (
+    id: string,
+    field: keyof Omit<CertificationEntry, 'id'>,
+    value: string,
+  ) => {
+    setCertifications((prev) =>
+      prev.map((entry) =>
+        entry.id === id ? { ...entry, [field]: value } : entry,
+      ),
+    );
+  };
+
+  const handleRemoveCert = (id: string) => {
+    setCertifications((prev) => prev.filter((entry) => entry.id !== id));
   };
 
   if (isLoading) {
@@ -1048,6 +1178,297 @@ export function EditorPage() {
                 </div>
               ) : null}
             </div>
+
+            <div className="rounded-xl border border-divider bg-paper p-5">
+              <div className="flex items-center justify-between gap-3">
+                <button
+                  type="button"
+                  aria-expanded={isWorkOpen}
+                  aria-controls={workSectionId}
+                  onClick={() => setIsWorkOpen((prev) => !prev)}
+                  className="inline-flex min-h-[44px] items-center gap-2 text-left text-lg font-semibold text-aubergine"
+                >
+                  <span>Work experience</span>
+                  {isWorkOpen ? (
+                    <ChevronUp aria-hidden="true" className="h-4 w-4" />
+                  ) : (
+                    <ChevronDown aria-hidden="true" className="h-4 w-4" />
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleAddWork}
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-control-border bg-paper px-3 py-2 text-sm font-medium text-aubergine hover:bg-warm-white"
+                >
+                  <Plus aria-hidden="true" className="h-4 w-4" />
+                  <span>Add experience</span>
+                </button>
+              </div>
+
+              {isWorkOpen ? (
+                <div id={workSectionId} className="mt-4 space-y-4">
+                  {workExperience.length === 0 ? (
+                    <p className="text-sm text-muted-ink">
+                      Optional. Add internships, part-time jobs, or campus roles.
+                    </p>
+                  ) : (
+                    workExperience.map((entry, idx) => (
+                      <div
+                        key={entry.id}
+                        className="space-y-3 rounded-lg border border-divider bg-warm-white/50 p-4"
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="text-sm font-semibold text-aubergine">
+                            Experience #{idx + 1}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveWork(entry.id)}
+                            aria-label={`Remove work experience entry ${idx + 1}`}
+                            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-error hover:bg-paper"
+                          >
+                            <Trash2 aria-hidden="true" className="h-4 w-4" />
+                            <span>Remove</span>
+                          </button>
+                        </div>
+
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                          <div>
+                            <label
+                              htmlFor={`work-org-${entry.id}`}
+                              className="block text-sm font-medium text-aubergine"
+                            >
+                              Organization
+                            </label>
+                            <input
+                              id={`work-org-${entry.id}`}
+                              type="text"
+                              value={entry.organization}
+                              onChange={(e) =>
+                                handleUpdateWork(
+                                  entry.id,
+                                  'organization',
+                                  e.target.value,
+                                )
+                              }
+                              className="mt-1 block min-h-[44px] w-full rounded-lg border border-control-border bg-paper px-3 py-2 text-base"
+                            />
+                          </div>
+                          <div>
+                            <label
+                              htmlFor={`work-role-${entry.id}`}
+                              className="block text-sm font-medium text-aubergine"
+                            >
+                              Role
+                            </label>
+                            <input
+                              id={`work-role-${entry.id}`}
+                              type="text"
+                              value={entry.role}
+                              onChange={(e) =>
+                                handleUpdateWork(
+                                  entry.id,
+                                  'role',
+                                  e.target.value,
+                                )
+                              }
+                              className="mt-1 block min-h-[44px] w-full rounded-lg border border-control-border bg-paper px-3 py-2 text-base"
+                            />
+                          </div>
+                          <div className="sm:col-span-2">
+                            <label
+                              htmlFor={`work-dates-${entry.id}`}
+                              className="block text-sm font-medium text-aubergine"
+                            >
+                              Dates
+                            </label>
+                            <input
+                              id={`work-dates-${entry.id}`}
+                              type="text"
+                              placeholder="May 2026 – Aug 2026"
+                              value={entry.dates}
+                              onChange={(e) =>
+                                handleUpdateWork(
+                                  entry.id,
+                                  'dates',
+                                  e.target.value,
+                                )
+                              }
+                              className="mt-1 block min-h-[44px] w-full rounded-lg border border-control-border bg-paper px-3 py-2 text-base"
+                            />
+                          </div>
+                          <div className="sm:col-span-2">
+                            <label
+                              htmlFor={`work-desc-${entry.id}`}
+                              className="block text-sm font-medium text-aubergine"
+                            >
+                              Short description
+                            </label>
+                            <textarea
+                              id={`work-desc-${entry.id}`}
+                              rows={2}
+                              value={entry.description}
+                              onChange={(e) =>
+                                handleUpdateWork(
+                                  entry.id,
+                                  'description',
+                                  e.target.value,
+                                )
+                              }
+                              className="mt-1 block w-full rounded-lg border border-control-border bg-paper px-3 py-2 text-base"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              ) : null}
+            </div>
+
+            <div className="rounded-xl border border-divider bg-paper p-5">
+              <div className="flex items-center justify-between gap-3">
+                <button
+                  type="button"
+                  aria-expanded={isCertsOpen}
+                  aria-controls={certsSectionId}
+                  onClick={() => setIsCertsOpen((prev) => !prev)}
+                  className="inline-flex min-h-[44px] items-center gap-2 text-left text-lg font-semibold text-aubergine"
+                >
+                  <span>Certifications</span>
+                  {isCertsOpen ? (
+                    <ChevronUp aria-hidden="true" className="h-4 w-4" />
+                  ) : (
+                    <ChevronDown aria-hidden="true" className="h-4 w-4" />
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleAddCert}
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-control-border bg-paper px-3 py-2 text-sm font-medium text-aubergine hover:bg-warm-white"
+                >
+                  <Plus aria-hidden="true" className="h-4 w-4" />
+                  <span>Add certification</span>
+                </button>
+              </div>
+
+              {isCertsOpen ? (
+                <div id={certsSectionId} className="mt-4 space-y-4">
+                  {certifications.length === 0 ? (
+                    <p className="text-sm text-muted-ink">
+                      Optional. Add relevant coursework certificates or credentials.
+                    </p>
+                  ) : (
+                    certifications.map((cert, idx) => (
+                      <div
+                        key={cert.id}
+                        className="space-y-3 rounded-lg border border-divider bg-warm-white/50 p-4"
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="text-sm font-semibold text-aubergine">
+                            Certification #{idx + 1}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveCert(cert.id)}
+                            aria-label={`Remove certification entry ${idx + 1}`}
+                            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-error hover:bg-paper"
+                          >
+                            <Trash2 aria-hidden="true" className="h-4 w-4" />
+                            <span>Remove</span>
+                          </button>
+                        </div>
+
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                          <div className="sm:col-span-2">
+                            <label
+                              htmlFor={`cert-name-${cert.id}`}
+                              className="block text-sm font-medium text-aubergine"
+                            >
+                              Certification name
+                            </label>
+                            <input
+                              id={`cert-name-${cert.id}`}
+                              type="text"
+                              value={cert.name}
+                              onChange={(e) =>
+                                handleUpdateCert(
+                                  cert.id,
+                                  'name',
+                                  e.target.value,
+                                )
+                              }
+                              className="mt-1 block min-h-[44px] w-full rounded-lg border border-control-border bg-paper px-3 py-2 text-base"
+                            />
+                          </div>
+                          <div>
+                            <label
+                              htmlFor={`cert-issuer-${cert.id}`}
+                              className="block text-sm font-medium text-aubergine"
+                            >
+                              Issuer
+                            </label>
+                            <input
+                              id={`cert-issuer-${cert.id}`}
+                              type="text"
+                              value={cert.issuer}
+                              onChange={(e) =>
+                                handleUpdateCert(
+                                  cert.id,
+                                  'issuer',
+                                  e.target.value,
+                                )
+                              }
+                              className="mt-1 block min-h-[44px] w-full rounded-lg border border-control-border bg-paper px-3 py-2 text-base"
+                            />
+                          </div>
+                          <div>
+                            <label
+                              htmlFor={`cert-year-${cert.id}`}
+                              className="block text-sm font-medium text-aubergine"
+                            >
+                              Year
+                            </label>
+                            <input
+                              id={`cert-year-${cert.id}`}
+                              type="text"
+                              placeholder="2026"
+                              value={cert.year}
+                              onChange={(e) =>
+                                handleUpdateCert(
+                                  cert.id,
+                                  'year',
+                                  e.target.value,
+                                )
+                              }
+                              className="mt-1 block min-h-[44px] w-full rounded-lg border border-control-border bg-paper px-3 py-2 text-base"
+                            />
+                          </div>
+                          <div className="sm:col-span-2">
+                            <label
+                              htmlFor={`cert-url-${cert.id}`}
+                              className="block text-sm font-medium text-aubergine"
+                            >
+                              Credential URL (optional)
+                            </label>
+                            <input
+                              id={`cert-url-${cert.id}`}
+                              type="url"
+                              placeholder="https://"
+                              value={cert.url}
+                              onChange={(e) =>
+                                handleUpdateCert(cert.id, 'url', e.target.value)
+                              }
+                              className="mt-1 block min-h-[44px] w-full rounded-lg border border-control-border bg-paper px-3 py-2 text-base"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              ) : null}
+            </div>
           </section>
 
           <section
@@ -1056,16 +1477,47 @@ export function EditorPage() {
               activeMobileTab === 'edit' ? 'hidden lg:block' : ''
             }`}
           >
-            <div className="mb-3 flex items-center justify-between">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-sm font-semibold tracking-wide text-muted-ink uppercase">
                 Live preview
               </h2>
-              <span className="rounded-md border border-divider bg-paper px-2.5 py-1 text-xs font-medium text-aubergine">
-                Template: Classic
-              </span>
+              <div
+                role="group"
+                aria-label="Resume template"
+                className="inline-flex rounded-lg border border-divider bg-paper p-1"
+              >
+                <button
+                  type="button"
+                  aria-pressed={selectedTemplate === 'classic'}
+                  onClick={() => setSelectedTemplate('classic')}
+                  className={`min-h-[36px] rounded-md px-3 text-xs font-semibold ${
+                    selectedTemplate === 'classic'
+                      ? 'bg-coral text-aubergine'
+                      : 'text-muted-ink hover:text-aubergine'
+                  }`}
+                >
+                  Classic
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={selectedTemplate === 'modern'}
+                  onClick={() => setSelectedTemplate('modern')}
+                  className={`min-h-[36px] rounded-md px-3 text-xs font-semibold ${
+                    selectedTemplate === 'modern'
+                      ? 'bg-coral text-aubergine'
+                      : 'text-muted-ink hover:text-aubergine'
+                  }`}
+                >
+                  Modern
+                </button>
+              </div>
             </div>
             <div className="shadow-sm">
-              <ClassicPreview content={previewContent} />
+              {selectedTemplate === 'modern' ? (
+                <ModernPreview content={previewContent} />
+              ) : (
+                <ClassicPreview content={previewContent} />
+              )}
             </div>
           </section>
         </div>

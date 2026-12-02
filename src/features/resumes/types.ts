@@ -1,4 +1,4 @@
-export type ResumeTemplate = 'classic';
+export type ResumeTemplate = 'classic' | 'modern';
 
 export interface PersonalInfo {
   fullName: string;
@@ -22,12 +22,30 @@ export interface ProjectEntry {
   url: string;
 }
 
+export interface WorkExperienceEntry {
+  id: string;
+  organization: string;
+  role: string;
+  dates: string;
+  description: string;
+}
+
+export interface CertificationEntry {
+  id: string;
+  name: string;
+  issuer: string;
+  year: string;
+  url: string;
+}
+
 export interface ResumeContent {
   personal: PersonalInfo;
   summary: string;
   education: EducationEntry[];
   skills: string[];
   projects: ProjectEntry[];
+  workExperience: WorkExperienceEntry[];
+  certifications: CertificationEntry[];
 }
 
 export interface ResumeSummary {
